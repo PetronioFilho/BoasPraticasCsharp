@@ -2,46 +2,17 @@
 using System.Net.Http.Json;
 using Alura.Adopet.Console;
 
-// cria instância de HttpClient para consumir API Adopet
 HttpClient client = ConfiguraHttpClient("http://localhost:5057");
+
 Console.ForegroundColor = ConsoleColor.Green;
 try
 {
-    // args[0] é o comando a ser executado pelo programa
-    switch (args[0].Trim())
+    string comando = args[0].Trim();
+    switch (comando)
     {
         case "import":
-            List<Pet> listaDePet = new List<Pet>();
-
-            // args[1] é o caminho do arquivo a ser importado
-            using (StreamReader sr = new StreamReader(args[1]))
-            {
-                while (!sr.EndOfStream)
-                {
-                    // separa linha usando ponto e vírgula
-                    string[] propriedades = sr.ReadLine().Split(';');
-                    // cria objeto Pet a partir da separação
-                    Pet pet = new Pet(Guid.Parse(propriedades[0]),
-                      propriedades[1],
-                      TipoPet.Cachorro
-                     );
-
-                    Console.WriteLine(pet);
-                    listaDePet.Add(pet);
-                }
-            }
-            foreach (var pet in listaDePet)
-            {
-                try
-                {
-                    var resposta = await CreatePetAsync(pet);
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine(ex.Message);
-                }
-            }
-            Console.WriteLine("Importação concluída!");
+            var import = new Import();
+            await import.ImportacaoArquivoPetAsync(caminhoDoArquivoImportacao: args[1]);
             break;
         case "help":
             Console.WriteLine("Lista de comandos.");
@@ -56,25 +27,29 @@ try
                 Console.WriteLine($" adopet import <arquivo> comando que realiza a importação do arquivo de pets.");
                 Console.WriteLine($" adopet show   <arquivo> comando que exibe no terminal o conteúdo do arquivo importado." + "\n\n\n\n");
                 Console.WriteLine("Execute 'adopet.exe help [comando]' para obter mais informações sobre um comando." + "\n\n\n");
-            }
-            // exibe o help daquele comando específico
+            }            
             else if (args.Length == 2)
             {
-                if (args[1].Equals("import"))
+                string comandoASerExibido = args[1];
+                if (comandoASerExibido.Equals("import"))
                 {
                     Console.WriteLine(" adopet import <arquivo> " +
                         "comando que realiza a importação do arquivo de pets.");
                 }
-                if (args[1].Equals("show"))
+                if (comandoASerExibido.Equals("show"))
                 {
                     Console.WriteLine(" adopet show <arquivo>  comando que " +
                         "exibe no terminal o conteúdo do arquivo importado.");
                 }
+                if (comandoASerExibido.Equals("list"))
+                {
+                    Console.WriteLine($"adopet list comando que exibe no terminal o conteúdo cadastrado na base de dados da AdoPet.");
+                }
             }
             break;
         case "show":
-            // args[1] é o caminho do arquivo a ser exibido
-            using (StreamReader sr = new StreamReader(args[1]))
+            string caminhoArquivoASerExibido = args[1];
+            using (StreamReader sr = new StreamReader(caminhoArquivoASerExibido))
             {
                 Console.WriteLine("----- Serão importados os dados abaixo -----");
                 while (!sr.EndOfStream)
@@ -91,8 +66,9 @@ try
             }
             break;
         case "list":
-            var pets = await ListPetsAsync();
-            foreach(var pet in pets)
+            IEnumerable<Pet>? pets = await ListPetsAsync();
+            Console.WriteLine("----- Lista de Pets importados no sistema -----");
+            foreach (var pet in pets)
             {
                 Console.WriteLine(pet);
             }
@@ -122,15 +98,6 @@ HttpClient ConfiguraHttpClient(string url)
         new MediaTypeWithQualityHeaderValue("application/json"));
     _client.BaseAddress = new Uri(url);
     return _client;
-}
-
-Task<HttpResponseMessage> CreatePetAsync(Pet pet)
-{
-    HttpResponseMessage? response = null;
-    using (response = new HttpResponseMessage())
-    {
-        return client.PostAsJsonAsync("pet/add", pet);
-    }
 }
 
 async Task<IEnumerable<Pet>?> ListPetsAsync()
